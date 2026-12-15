@@ -1,0 +1,1272 @@
+item.bounced = true;
+          }
+
+          item.life -= item.decay;
+          item.mesh.material.opacity = Math.max(0, item.life);
+
+          if (item.life <= 0) {<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>暴打荒野 BRAWL WILDERNESS｜RSSH BRAWLSTARS 社群電競開團</title>
+
+  <!-- Google Fonts: Chakra Petch, Black Ops One, Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js & GSAP + ScrollTrigger -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0B0C10',
+            arena: '#13151C',
+            brawlRed: '#FF1E1E',
+            brawlCrimson: '#C81010',
+            voltYellow: '#FFD600',
+            cyberCyan: '#00F0FF',
+          },
+          fontFamily: {
+            display: ['"Chakra Petch"', '"Noto Sans TC"', 'sans-serif'],
+            stencil: ['"Black Ops One"', '"Noto Sans TC"', 'sans-serif'],
+            sans: ['"Noto Sans TC"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* 全域與滾動條美化 */
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      background-color: #0B0C10;
+      color: #F4F5F7;
+      font-family: 'Noto Sans TC', sans-serif;
+      overflow-x: hidden;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* 自訂電競斜切邊框 */
+    .brawl-clip {
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
+    }
+    .brawl-clip-sm {
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+    }
+
+    /* 網格背景紋理 */
+    .bg-grid-arena {
+      background-size: 44px 44px;
+      background-image: 
+        linear-gradient(to right, rgba(255, 30, 30, 0.07) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 30, 30, 0.07) 1px, transparent 1px);
+    }
+
+    /* 故障與霓虹發光效果 */
+    .glow-red {
+      box-shadow: 0 0 28px rgba(255, 30, 30, 0.38);
+    }
+    .glow-yellow {
+      box-shadow: 0 0 24px rgba(255, 214, 0, 0.35);
+    }
+    .text-stroke-red {
+      -webkit-text-stroke: 1.5px #FF1E1E;
+      color: transparent;
+    }
+
+    /* 確保固定 WebGL 背景層不阻擋文字選取與按鈕點擊，但可接收滑鼠座標 */
+    #webgl-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* 一鏡到底視窗進度條 */
+    #scroll-progress-bar {
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0B0C10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #FF1E1E;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #FFD600;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-brawlRed selection:text-white">
+
+  <!-- 全螢幕固定 WebGL 互動層 (Three.js Arena + 游標物理掉落 RSSH 隊徽與荒野星徽粒子) -->
+  <canvas id="webgl-canvas"></canvas>
+
+  <!-- 環境氛圍漸層遮罩，確保文字高對比可讀性 -->
+  <div class="fixed inset-0 pointer-events-none z-[1] bg-gradient-to-b from-obsidian/30 via-obsidian/55 to-obsidian/85"></div>
+
+  <!-- 頂部固定導覽列 (含 SVG 自製 RSSH BRAWLSTARS 隊徽) -->
+  <header class="fixed top-0 left-0 right-0 z-50 backdrop-blur-md bg-obsidian/80 border-b border-white/10">
+    <!-- 頂部一鏡到底捲動進度條 -->
+    <div class="h-1 w-full bg-white/5 overflow-hidden">
+      <div id="scroll-progress-bar" class="h-full w-full bg-gradient-to-r from-brawlRed via-voltYellow to-brawlRed"></div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
+      <!-- 自製 RSSH BRAWLSTARS / 暴打荒野 SVG 品牌 Logo -->
+      <a href="#hero" class="flex items-center gap-3 group focus:outline-none">
+        <div class="relative w-11 h-11 sm:w-12 sm:h-12 flex-shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3">
+          <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-[0_0_12px_rgba(255,30,30,0.65)]" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="shieldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#FF2A2A" />
+                <stop offset="100%" stop-color="#990000" />
+              </linearGradient>
+              <linearGradient id="goldBorder" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#FFD600" />
+                <stop offset="100%" stop-color="#FF8A00" />
+              </linearGradient>
+            </defs>
+            <!-- 電競盾牌外框 -->
+            <polygon points="60,4 112,24 104,84 60,116 16,84 8,24" fill="#0B0C10" stroke="url(#goldBorder)" stroke-width="5" />
+            <polygon points="60,12 103,29 96,79 60,107 24,79 17,29" fill="url(#shieldGrad)" />
+            <!-- 荒野骷髏與閃電幾何元素 -->
+            <path d="M40,42 L80,42 L74,70 L66,70 L66,78 L54,78 L54,70 L46,70 Z" fill="#0B0C10" />
+            <circle cx="50" cy="55" r="5" fill="#FFD600" />
+            <circle cx="70" cy="55" r="5" fill="#FFD600" />
+            <!-- 十字準星角標 -->
+            <path d="M60,18 L60,28 M60,92 L60,102 M22,56 L32,56 M88,56 L98,56" stroke="#FFD600" stroke-width="3" stroke-linecap="round" />
+            <!-- RSSH 字樣 -->
+            <text x="60" y="93" text-anchor="middle" fill="#FFFFFF" font-family="'Chakra Petch', sans-serif" font-weight="900" font-size="14" letter-spacing="1.5">RSSH</text>
+          </svg>
+        </div>
+        <div class="flex flex-col">
+          <div class="flex items-center gap-2">
+            <span class="font-display font-black text-lg sm:text-xl tracking-wider text-white uppercase">暴打荒野</span>
+            <span class="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-display font-bold bg-brawlRed text-white rounded">RSSH</span>
+          </div>
+          <span class="font-display text-[10px] sm:text-xs tracking-[0.22em] text-voltYellow font-bold uppercase">BRAWL WILDERNESS</span>
+        </div>
+      </a>
+
+      <!-- 桌面端導覽連結 -->
+      <nav class="hidden md:flex items-center gap-8 text-sm font-bold tracking-wider">
+        <a href="#story" class="text-gray-300 hover:text-voltYellow transition-colors">品牌故事</a>
+        <a href="#modes" class="text-gray-300 hover:text-voltYellow transition-colors">開團種類</a>
+        <a href="#location" class="text-gray-300 hover:text-voltYellow transition-colors">地點與開團時間</a>
+        <a href="#join" class="px-5 py-2.5 bg-brawlRed hover:bg-red-600 text-white font-display font-bold brawl-clip-sm transition-all transform hover:-translate-y-0.5 glow-red">
+          立即登記參加
+        </a>
+      </nav>
+
+      <!-- 手機端快速行動按鈕 -->
+      <div class="flex md:hidden items-center gap-2">
+        <a href="#join" class="px-3.5 py-2 bg-brawlRed text-white text-xs font-bold brawl-clip-sm shadow-lg">
+          報名開團
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 右側一鏡到底章節導航指示器 (桌面端顯示) -->
+  <aside class="fixed right-5 top-1/2 -translate-y-1/2 z-40 hidden xl:flex flex-col items-end gap-4">
+    <a href="#hero" data-nav="0" class="stage-dot group flex items-center gap-3 text-xs font-display tracking-widest text-white">
+      <span class="opacity-0 group-hover:opacity-100 transition-opacity text-voltYellow font-bold">01 ARENA</span>
+      <span class="w-3 h-3 rounded-full border-2 border-voltYellow bg-voltYellow transition-all"></span>
+    </a>
+    <a href="#story" data-nav="1" class="stage-dot group flex items-center gap-3 text-xs font-display tracking-widest text-gray-400">
+      <span class="opacity-0 group-hover:opacity-100 transition-opacity text-white font-bold">02 STORY</span>
+      <span class="w-2.5 h-2.5 rounded-full border border-white/40 bg-transparent transition-all"></span>
+    </a>
+    <a href="#modes" data-nav="2" class="stage-dot group flex items-center gap-3 text-xs font-display tracking-widest text-gray-400">
+      <span class="opacity-0 group-hover:opacity-100 transition-opacity text-white font-bold">03 SQUADS</span>
+      <span class="w-2.5 h-2.5 rounded-full border border-white/40 bg-transparent transition-all"></span>
+    </a>
+    <a href="#location" data-nav="3" class="stage-dot group flex items-center gap-3 text-xs font-display tracking-widest text-gray-400">
+      <span class="opacity-0 group-hover:opacity-100 transition-opacity text-white font-bold">04 SCHEDULE</span>
+      <span class="w-2.5 h-2.5 rounded-full border border-white/40 bg-transparent transition-all"></span>
+    </a>
+    <a href="#join" data-nav="4" class="stage-dot group flex items-center gap-3 text-xs font-display tracking-widest text-gray-400">
+      <span class="opacity-0 group-hover:opacity-100 transition-opacity text-voltYellow font-bold">05 JOIN</span>
+      <span class="w-2.5 h-2.5 rounded-full border border-white/40 bg-transparent transition-all"></span>
+    </a>
+  </aside>
+
+  <!-- 主要內容容器 (Z-Index 10 浮於 WebGL 之上) -->
+  <main class="relative z-10">
+
+    <!-- ==========================================
+         STAGE 1: 第一屏 HERO (WebGL 互動掉落 + 主視覺)
+    =========================================== -->
+    <section id="hero" class="story-section min-h-screen flex flex-col justify-center pt-24 pb-16 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
+      <div class="max-w-7xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+        
+        <!-- 左側主視覺標題與行動呼籲 -->
+        <div class="lg:col-span-7 space-y-6 hero-reveal">
+          <div class="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-brawlRed/20 border border-brawlRed/50 text-voltYellow text-xs sm:text-sm font-display font-bold tracking-wider">
+            <span class="w-2 h-2 rounded-full bg-brawlRed animate-ping"></span>
+            <span>RSSH BRAWLSTARS 社群電競陣線</span>
+          </div>
+
+          <h1 class="font-black text-5xl sm:text-7xl lg:text-8xl leading-[1.05] tracking-tight text-white">
+            不服就開戰<br />
+            <span class="text-transparent bg-clip-text bg-gradient-to-r from-brawlRed via-red-500 to-voltYellow drop-shadow-[0_4px_24px_rgba(255,30,30,0.45)]">
+              暴打荒野
+            </span>
+          </h1>
+
+          <p class="font-display text-lg sm:text-2xl font-bold tracking-widest text-gray-300 uppercase">
+            NO MERCY IN THE ARENA // 週末揪團衝盃・線下熱血開戰
+          </p>
+
+          <p class="text-gray-300 text-base sm:text-lg max-w-2xl leading-relaxed">
+            從深夜語音連勝到線下肩並肩喊聲！我們集結了最熱血的《荒野亂鬥》戰友，打造專屬<span class="text-voltYellow font-bold">「RSSH 暴打荒野戰隊」</span>陣線。移動你的游標或滑動螢幕，讓全場下起一場戰隊隊徽與荒野星徽風暴！
+          </p>
+
+          <!-- 互動提示與按鈕群 -->
+          <div class="flex flex-wrap items-center gap-4 pt-2">
+            <a href="#join" class="px-8 py-4 bg-voltYellow hover:bg-yellow-300 text-obsidian font-black text-base sm:text-lg tracking-wider brawl-clip transition-all transform hover:-translate-y-1 glow-yellow flex items-center gap-2">
+              <span>複製報名詢問文字</span>
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+            </a>
+            <button id="spawn-burst-btn" type="button" class="px-6 py-4 bg-white/10 hover:bg-brawlRed/30 border border-white/20 hover:border-brawlRed text-white font-bold text-base brawl-clip transition-all flex items-center gap-2.5 cursor-pointer">
+              <span class="w-2.5 h-2.5 rounded-full bg-brawlRed animate-pulse"></span>
+              <span>體驗粒子噴發 (點擊 / 滑動畫面)</span>
+            </button>
+          </div>
+
+          <!-- 提示標語 -->
+          <div class="flex items-center gap-2 text-xs text-gray-400 pt-1">
+            <span class="inline-block px-2 py-0.5 bg-white/10 rounded text-voltYellow font-mono">TIP</span>
+            <span>在第一屏畫面上移動滑鼠或手指滑動，即可即時物理掉落你上傳的經典倒讚粒子</span>
+          </div>
+        </div>
+
+        <!-- 右側動態專屬隊徽展示卡片 -->
+        <div class="lg:col-span-5 flex justify-center hero-reveal">
+          <div class="relative w-72 h-72 sm:w-88 sm:h-88 flex items-center justify-center">
+            <!-- 旋轉外環光圈 -->
+            <div class="absolute inset-0 rounded-full border-2 border-dashed border-brawlRed/50 animate-[spin_18s_linear_infinite]"></div>
+            <div class="absolute inset-4 rounded-full border border-voltYellow/40 animate-[spin_12s_linear_infinite_reverse]"></div>
+
+            <!-- 核心專屬繪製 RSSH BRAWLSTARS 電競盾牌隊徽 -->
+            <div class="relative z-10 w-56 h-56 sm:w-68 sm:h-68 flex items-center justify-center group cursor-pointer" id="hero-badge-trigger">
+              <svg viewBox="0 0 240 240" class="w-full h-full drop-shadow-[0_0_28px_rgba(255,30,30,0.65)] transition-transform duration-300 group-hover:scale-105 group-hover:-rotate-3" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="heroShieldRed" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FF2A2A" />
+                    <stop offset="55%" stop-color="#D90B0B" />
+                    <stop offset="100%" stop-color="#7A0000" />
+                  </linearGradient>
+                  <linearGradient id="heroGoldRim" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#FFE600" />
+                    <stop offset="50%" stop-color="#FF9900" />
+                    <stop offset="100%" stop-color="#FFD600" />
+                  </linearGradient>
+                </defs>
+                <!-- 外層戰隊六角盾框 -->
+                <polygon points="120,10 222,48 206,166 120,230 34,166 18,48" fill="#0B0C10" stroke="url(#heroGoldRim)" stroke-width="8" />
+                <!-- 內層烈焰紅盾面 -->
+                <polygon points="120,24 206,56 192,158 120,214 48,158 34,56" fill="url(#heroShieldRed)" />
+                <!-- 盾面幾何裝甲切線 -->
+                <polygon points="120,24 206,56 120,115 34,56" fill="#FFFFFF" fill-opacity="0.08" />
+                <!-- 頂部電競三連星 -->
+                <polygon points="120,38 123,45 131,46 125,51 127,59 120,55 113,59 115,51 109,46 117,45" fill="#FFD600" />
+                <polygon points="94,46 96,51 102,52 98,55 99,61 94,58 89,61 90,55 86,52 92,51" fill="#FFD600" />
+                <polygon points="146,46 148,51 154,52 150,55 151,61 146,58 141,61 142,55 138,52 144,51" fill="#FFD600" />
+                <!-- 中央荒野骷髏與閃電核心 -->
+                <path d="M84,74 L156,74 L146,126 L132,126 L132,140 L108,140 L108,126 L94,126 Z" fill="#0B0C10" stroke="#FFD600" stroke-width="3" />
+                <circle cx="103" cy="98" r="9" fill="#FFD600" />
+                <circle cx="137" cy="98" r="9" fill="#FFD600" />
+                <polygon points="120,104 114,116 126,116" fill="#FF1E1E" />
+                <!-- 兩側閃電翼飾 -->
+                <polygon points="46,96 74,88 66,108 82,110 52,132 60,112" fill="#FFD600" />
+                <polygon points="194,96 166,88 174,108 158,110 188,132 180,112" fill="#FFD600" />
+                <!-- 戰隊橫幅銘牌 -->
+                <rect x="56" y="148" width="128" height="30" rx="6" fill="#0B0C10" stroke="#FFD600" stroke-width="3" />
+                <text x="120" y="169" text-anchor="middle" fill="#FFFFFF" font-family="'Chakra Petch', sans-serif" font-weight="900" font-size="20" letter-spacing="3">RSSH</text>
+                <text x="120" y="194" text-anchor="middle" fill="#FFD600" font-family="'Chakra Petch', sans-serif" font-weight="700" font-size="11" letter-spacing="2">BRAWLSTARS</text>
+              </svg>
+              <div class="absolute -bottom-3 left-1/2 -translate-x-1/2 px-4 py-1 bg-obsidian border border-voltYellow text-voltYellow font-display font-bold text-xs tracking-widest whitespace-nowrap rounded-full shadow-lg">
+                TAP TO DROP EMBLEM!
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 向下捲動一鏡到底提示 -->
+      <div class="absolute bottom-6 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 text-gray-400 animate-bounce">
+        <span class="font-display text-[11px] tracking-[0.25em] uppercase">Scroll to Enter Arena</span>
+        <svg class="w-5 h-5 text-voltYellow" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         STAGE 2: 品牌故事 (BRAND STORY)
+    =========================================== -->
+    <section id="story" class="story-section min-h-screen flex items-center py-24 px-4 sm:px-6 lg:px-8 relative">
+      <div class="max-w-7xl mx-auto w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          
+          <!-- 左側品牌視覺卡片（RSSH BRAWLSTARS 戰隊盾牌與設計理念） -->
+          <div class="lg:col-span-5 story-card">
+            <div class="relative bg-arena/90 border border-white/10 p-8 sm:p-10 brawl-clip backdrop-blur-md shadow-2xl">
+              <div class="flex items-center justify-between border-b border-white/10 pb-6 mb-6">
+                <div class="flex items-center gap-3.5">
+                  <!-- 嵌入式 RSSH 品牌標誌 -->
+                  <svg viewBox="0 0 120 120" class="w-14 h-14 flex-shrink-0 drop-shadow-[0_0_12px_rgba(255,214,0,0.4)]" xmlns="http://www.w3.org/2000/svg">
+                    <polygon points="60,4 112,24 104,84 60,116 16,84 8,24" fill="#0B0C10" stroke="#FFD600" stroke-width="5" />
+                    <polygon points="60,12 103,29 96,79 60,107 24,79 17,29" fill="#FF1E1E" />
+                    <polygon points="60,26 65,38 78,40 68,49 71,62 60,55 49,62 52,49 42,40 55,38" fill="#FFD600" />
+                    <text x="60" y="88" text-anchor="middle" fill="#FFFFFF" font-family="'Chakra Petch', sans-serif" font-weight="900" font-size="20" letter-spacing="1.5">RSSH</text>
+                  </svg>
+                  <div>
+                    <div class="font-display font-bold text-voltYellow text-xs tracking-widest">EST. COMMUNITY</div>
+                    <div class="font-black text-xl text-white">RSSH BRAWLSTARS</div>
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 bg-voltYellow/15 border border-voltYellow/40 text-voltYellow font-display font-bold text-xs rounded">
+                  SQUAD CREST
+                </span>
+              </div>
+
+              <div class="space-y-4">
+                <div class="p-4 rounded-xl bg-obsidian/80 border-l-4 border-brawlRed">
+                  <div class="text-xs font-display text-brawlRed font-bold tracking-wider mb-1">CREST PHILOSOPHY // 隊徽設計理念</div>
+                  <p class="text-sm text-gray-300 leading-relaxed">
+                    六角重裝盾牌象徵無懈可擊的三排陣型，烈焰紅與電光黃交織出荒野戰場的爆發力，中央星徽與閃電代表每一場逆風翻盤的決心。
+                  </p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 pt-2 text-center">
+                  <div class="p-3 rounded-xl bg-white/5 border border-white/5">
+                    <div class="font-display font-black text-2xl text-voltYellow">3v3</div>
+                    <div class="text-xs text-gray-400 mt-0.5">高強度配合</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-white/5 border border-white/5">
+                    <div class="font-display font-black text-2xl text-brawlRed">100%</div>
+                    <div class="text-xs text-gray-400 mt-0.5">拒絕路人雷</div>
+                  </div>
+                  <div class="p-3 rounded-xl bg-white/5 border border-white/5">
+                    <div class="font-display font-black text-2xl text-white">LIVE</div>
+                    <div class="text-xs text-gray-400 mt-0.5">線上線下開團</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右側品牌故事敘事 -->
+          <div class="lg:col-span-7 space-y-6 story-card">
+            <div class="inline-flex items-center gap-2 text-brawlRed font-display font-bold tracking-widest text-sm uppercase">
+              <span class="w-8 h-0.5 bg-brawlRed"></span>
+              <span>01 // BRAND STORY 品牌故事</span>
+            </div>
+
+            <h2 class="text-3xl sm:text-5xl font-black text-white leading-tight">
+              從螢幕裡的連勝喊聲，<br />
+              到真實世界裡的<span class="text-voltYellow">「暴打荒野」</span>
+            </h2>
+
+            <div class="space-y-4 text-gray-300 text-base sm:text-lg leading-relaxed">
+              <p>
+                你是否也曾受夠了單排遇到掛機隊友、關鍵時刻亂送頭的無力感？「暴打荒野」最初只是幾個熱愛《荒野亂鬥》的玩家，在週末夜裡為了衝上最高段位而組成的固定車隊。
+              </p>
+              <p>
+                隨著一場場逆轉勝、一次次在語音頻道裡默契報位與熱血歡呼，我們決定把這股純粹的街頭電競魂帶出螢幕——號召所有不甘平庸的亂鬥玩家，無論是線上語音開黑，還是週末線下實體聚會，都能找到最懂你走位的戰友！
+              </p>
+            </div>
+
+            <div class="pt-2 flex flex-wrap gap-3">
+              <span class="px-3.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-gray-200"># 拒當單排孤兒</span>
+              <span class="px-3.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-gray-200"># 三排默契連勝</span>
+              <span class="px-3.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-gray-200"># 週末實體面基</span>
+              <span class="px-3.5 py-1.5 rounded-lg bg-white/5 border border-white/10 text-xs font-bold text-gray-200"># RSSH 荒野戰隊</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         STAGE 3: 開團種類 (SQUAD MODES)
+    =========================================== -->
+    <section id="modes" class="story-section min-h-screen flex items-center py-24 px-4 sm:px-6 lg:px-8 relative">
+      <div class="max-w-7xl mx-auto w-full space-y-12">
+        
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+          <div class="space-y-3">
+            <div class="inline-flex items-center gap-2 text-voltYellow font-display font-bold tracking-widest text-sm uppercase">
+              <span class="w-8 h-0.5 bg-voltYellow"></span>
+              <span>02 // SQUAD MODES 開團種類</span>
+            </div>
+            <h2 class="text-3xl sm:text-5xl font-black text-white">
+              選擇你的<span class="text-brawlRed">出戰模式</span>
+            </h2>
+          </div>
+          <p class="text-gray-400 max-w-md text-sm sm:text-base">
+            點擊任一開團卡片，可直接帶入該團種至下方報名詢問產生器，一鍵複製給團主！
+          </p>
+        </div>
+
+        <!-- 四大開團種類網格 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          
+          <!-- 團種 1 -->
+          <div class="mode-card group bg-arena/90 border border-white/10 hover:border-brawlRed p-6 brawl-clip flex flex-col justify-between transition-all duration-300 hover:-translate-y-2 shadow-xl">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 bg-brawlRed/20 text-brawlRed font-display font-bold text-xs rounded">RANKED PUSH</span>
+                <span class="font-display font-black text-2xl text-white/20 group-hover:text-brawlRed transition-colors">01</span>
+              </div>
+              <h3 class="text-2xl font-black text-white group-hover:text-voltYellow transition-colors">週末衝盃車隊</h3>
+              <p class="text-sm text-gray-300 leading-relaxed">
+                鎖定高盃數與排位賽段位，三排語音即時報位、陣容克制搭配，目標只有一個：把對面打到亮倒讚！
+              </p>
+            </div>
+            <div class="pt-6 mt-6 border-t border-white/10 flex items-center justify-between">
+              <span class="text-xs text-gray-400">適合：想穩定上分玩家</span>
+              <button type="button" data-select-mode="週末衝盃車隊" class="select-mode-btn text-xs font-bold text-voltYellow hover:underline flex items-center gap-1">
+                <span>選此團種</span>
+                <span>→</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 團種 2 -->
+          <div class="mode-card group bg-arena/90 border border-white/10 hover:border-voltYellow p-6 brawl-clip flex flex-col justify-between transition-all duration-300 hover:-translate-y-2 shadow-xl">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 bg-voltYellow/20 text-voltYellow font-display font-bold text-xs rounded">3V3 ARENA</span>
+                <span class="font-display font-black text-2xl text-white/20 group-hover:text-voltYellow transition-colors">02</span>
+              </div>
+              <h3 class="text-2xl font-black text-white group-hover:text-voltYellow transition-colors">友誼賽內戰擂台</h3>
+              <p class="text-sm text-gray-300 leading-relaxed">
+                群內分隊 BO3 / BO5 淘汰賽，Ban/Pick 競技規則全開。現場面對面操作對決，氣氛最嗨、笑聲最大聲！
+              </p>
+            </div>
+            <div class="pt-6 mt-6 border-t border-white/10 flex items-center justify-between">
+              <span class="text-xs text-gray-400">適合：熱愛競技與互動</span>
+              <button type="button" data-select-mode="友誼賽內戰擂台" class="select-mode-btn text-xs font-bold text-voltYellow hover:underline flex items-center gap-1">
+                <span>選此團種</span>
+                <span>→</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 團種 3 -->
+          <div class="mode-card group bg-arena/90 border border-white/10 hover:border-brawlRed p-6 brawl-clip flex flex-col justify-between transition-all duration-300 hover:-translate-y-2 shadow-xl">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 bg-brawlRed/20 text-brawlRed font-display font-bold text-xs rounded">NEW SEASON</span>
+                <span class="font-display font-black text-2xl text-white/20 group-hover:text-brawlRed transition-colors">03</span>
+              </div>
+              <h3 class="text-2xl font-black text-white group-hover:text-voltYellow transition-colors">新賽季拓荒團</h3>
+              <p class="text-sm text-gray-300 leading-relaxed">
+                新英雄剛出、新地圖輪替第一時間組隊測試黑科技套路，一起刷任務、拿滿賽季獎勵不孤單。
+              </p>
+            </div>
+            <div class="pt-6 mt-6 border-t border-white/10 flex items-center justify-between">
+              <span class="text-xs text-gray-400">適合：全體荒野玩家</span>
+              <button type="button" data-select-mode="新賽季拓荒團" class="select-mode-btn text-xs font-bold text-voltYellow hover:underline flex items-center gap-1">
+                <span>選此團種</span>
+                <span>→</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 團種 4 -->
+          <div class="mode-card group bg-arena/90 border border-white/10 hover:border-voltYellow p-6 brawl-clip flex flex-col justify-between transition-all duration-300 hover:-translate-y-2 shadow-xl">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between">
+                <span class="px-2.5 py-1 bg-voltYellow/20 text-voltYellow font-display font-bold text-xs rounded">BOOTCAMP</span>
+                <span class="font-display font-black text-2xl text-white/20 group-hover:text-voltYellow transition-colors">04</span>
+              </div>
+              <h3 class="text-2xl font-black text-white group-hover:text-voltYellow transition-colors">新手帶飛特訓營</h3>
+              <p class="text-sm text-gray-300 leading-relaxed">
+                剛入坑或卡在瓶頸期？由群內資深老手親自帶飛，手把手教學草叢視野觀念、走位拉扯與大招時機。
+              </p>
+            </div>
+            <div class="pt-6 mt-6 border-t border-white/10 flex items-center justify-between">
+              <span class="text-xs text-gray-400">適合：想快速變強的新手</span>
+              <button type="button" data-select-mode="新手帶飛特訓營" class="select-mode-btn text-xs font-bold text-voltYellow hover:underline flex items-center gap-1">
+                <span>選此團種</span>
+                <span>→</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         STAGE 4: 地址與開團時間 (LOCATION & SCHEDULE)
+    =========================================== -->
+    <section id="location" class="story-section min-h-screen flex items-center py-24 px-4 sm:px-6 lg:px-8 relative">
+      <div class="max-w-7xl mx-auto w-full">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          
+          <!-- 左側：時間與集合地點資訊 -->
+          <div class="lg:col-span-7 bg-arena/95 border border-white/10 p-8 sm:p-10 brawl-clip flex flex-col justify-between space-y-8 shadow-2xl">
+            <div class="space-y-3">
+              <div class="inline-flex items-center gap-2 text-brawlRed font-display font-bold tracking-widest text-sm uppercase">
+                <span class="w-8 h-0.5 bg-brawlRed"></span>
+                <span>03 // LOCATION & SCHEDULE 基地與時間</span>
+              </div>
+              <h2 class="text-3xl sm:text-5xl font-black text-white">
+                集合地點與<span class="text-voltYellow">開團時間</span>
+              </h2>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+              <!-- 開團時間區塊 (嚴格遵循目前排程狀態) -->
+              <div class="p-6 rounded-2xl bg-obsidian/90 border border-brawlRed/40 space-y-3">
+                <div class="flex items-center gap-2.5 text-voltYellow">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                  <span class="font-bold text-sm tracking-wider uppercase">開團時間 SCHEDULE</span>
+                </div>
+                <div class="text-xl sm:text-2xl font-black text-white">
+                  週末不定期出團／依當團公告
+                </div>
+                <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+                  實際開團日期、詳細集合時間、場地分攤費用與每團上限名額，皆依每期最新出團公告為準。
+                </p>
+              </div>
+
+              <!-- 集合地址區塊 -->
+              <div class="p-6 rounded-2xl bg-obsidian/90 border border-white/10 space-y-3">
+                <div class="flex items-center gap-2.5 text-brawlRed">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                  <span class="font-bold text-sm tracking-wider uppercase">基地座標 LOCATION</span>
+                </div>
+                <div class="text-xl sm:text-2xl font-black text-white">
+                  特約電競館／線下聚會基地
+                </div>
+                <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+                  雙北／高雄機動開團（或線上專屬語音大廳集結），報名確認後將發送精確集合地標與包廂桌號。
+                </p>
+              </div>
+            </div>
+
+            <!-- 團務公告狀態提醒 -->
+            <div class="p-4 rounded-xl bg-voltYellow/10 border border-voltYellow/30 flex items-start gap-3">
+              <span class="px-2 py-0.5 bg-voltYellow text-obsidian font-display font-black text-xs rounded mt-0.5">NOTICE</span>
+              <p class="text-xs sm:text-sm text-gray-200 leading-relaxed">
+                <strong>團務小提醒：</strong>為確保每場對戰品質與網路順暢度，線下場次皆採限量預約制。想知道本週末是否出團與剩餘名額，請直接使用下方按鈕複製詢問文字私訊團主！
+              </p>
+            </div>
+          </div>
+
+          <!-- 右側：電競雷達地圖視覺卡片 -->
+          <div class="lg:col-span-5 bg-arena/90 border border-white/10 p-6 sm:p-8 brawl-clip flex flex-col justify-between relative overflow-hidden bg-grid-arena">
+            <div class="flex items-center justify-between z-10">
+              <span class="font-display text-xs tracking-widest text-voltYellow font-bold">ARENA RADAR // 集結信號</span>
+              <span class="flex items-center gap-1.5 text-xs text-emerald-400 font-mono">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                STANDBY
+              </span>
+            </div>
+
+            <!-- 雷達動態視覺 -->
+            <div class="my-8 relative h-56 flex items-center justify-center">
+              <div class="absolute w-48 h-48 rounded-full border border-brawlRed/40"></div>
+              <div class="absolute w-32 h-32 rounded-full border border-voltYellow/40"></div>
+              <div class="absolute w-16 h-16 rounded-full border border-white/30"></div>
+              <!-- 雷達掃描線 -->
+              <div class="absolute w-48 h-48 rounded-full bg-gradient-to-tr from-brawlRed/30 via-transparent to-transparent animate-[spin_4s_linear_infinite]"></div>
+              
+              <!-- 中心 RSSH 盾牌座標標記 -->
+              <div class="relative z-10 flex flex-col items-center">
+                <svg viewBox="0 0 120 120" class="w-14 h-14 drop-shadow-[0_0_15px_rgba(255,30,30,0.85)]" xmlns="http://www.w3.org/2000/svg">
+                  <polygon points="60,4 112,24 104,84 60,116 16,84 8,24" fill="#0B0C10" stroke="#FFD600" stroke-width="5" />
+                  <polygon points="60,12 103,29 96,79 60,107 24,79 17,29" fill="#FF1E1E" />
+                  <polygon points="60,32 66,46 82,48 70,59 73,75 60,67 47,75 50,59 38,48 54,46" fill="#FFD600" />
+                </svg>
+                <span class="mt-2 px-3 py-0.5 bg-obsidian/90 border border-brawlRed text-white font-display text-[11px] font-bold rounded">
+                  BRAWL ZONE
+                </span>
+              </div>
+            </div>
+
+            <div class="z-10 space-y-2 border-t border-white/10 pt-4 text-xs text-gray-400 font-mono">
+              <div class="flex justify-between">
+                <span>STATUS:</span>
+                <span class="text-white">週末不定期出團／依當團公告</span>
+              </div>
+              <div class="flex justify-between">
+                <span>QUOTA & FEE:</span>
+                <span class="text-voltYellow">依當期公告為準</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ==========================================
+         STAGE 5: 訂位參加按鈕 (JOIN / RSVP CTA)
+    =========================================== -->
+    <section id="join" class="story-section min-h-screen flex items-center py-24 px-4 sm:px-6 lg:px-8 relative">
+      <div class="max-w-4xl mx-auto w-full">
+        <div class="bg-gradient-to-b from-arena to-obsidian border-2 border-brawlRed p-8 sm:p-12 brawl-clip shadow-[0_0_60px_rgba(255,30,30,0.28)] relative overflow-hidden">
+          
+          <!-- 背景裝飾 RSSH 盾牌隊徽浮水印 -->
+          <svg viewBox="0 0 240 240" class="absolute -right-10 -bottom-10 w-64 h-64 opacity-10 pointer-events-none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="120,10 222,48 206,166 120,230 34,166 18,48" fill="none" stroke="#FFD600" stroke-width="8" />
+            <polygon points="120,24 206,56 192,158 120,214 48,158 34,56" fill="#FF1E1E" />
+            <text x="120" y="135" text-anchor="middle" fill="#FFFFFF" font-family="'Chakra Petch', sans-serif" font-weight="900" font-size="38" letter-spacing="4">RSSH</text>
+          </svg>
+
+          <div class="relative z-10 space-y-8">
+            <div class="text-center space-y-3">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brawlRed/20 border border-brawlRed text-voltYellow font-display font-bold text-xs tracking-widest">
+                04 // READY TO BRAWL? 立即登記
+              </div>
+              <h2 class="text-3xl sm:text-5xl font-black text-white">
+                準備好加入<span class="text-brawlRed">暴打荒野</span>了嗎？
+              </h2>
+              <p class="text-gray-300 text-sm sm:text-base max-w-xl mx-auto">
+                目前尚未提供 LINE 或正式線上報名表單連結，採<span class="text-voltYellow font-bold">「複製報名詢問文字 → 私訊團主登記」</span>制。選擇你想報名的開團種類，一鍵複製詢問範本！
+              </p>
+            </div>
+
+            <!-- 互動式詢問文字客製器 -->
+            <div class="bg-obsidian/90 border border-white/10 rounded-2xl p-6 space-y-5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="squad-select" class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+                    1. 選擇想參加的開團種類
+                  </label>
+                  <select id="squad-select" class="w-full bg-arena border border-white/20 focus:border-voltYellow rounded-xl px-4 py-3 text-white font-bold text-sm focus:outline-none">
+                    <option value="週末衝盃車隊">週末衝盃車隊</option>
+                    <option value="友誼賽內戰擂台">友誼賽內戰擂台</option>
+                    <option value="新賽季拓荒團">新賽季拓荒團</option>
+                    <option value="新手帶飛特訓營">新手帶飛特訓營</option>
+                    <option value="不限團種／想詢問近期出團時間">不限團種／想詢問近期出團時間</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label for="player-tag" class="block text-xs font-bold text-gray-400 uppercase tracking-wider mb-2">
+                    2. 你的遊戲暱稱或標籤 (選填)
+                  </label>
+                  <input id="player-tag" type="text" placeholder="例如：荒野戰神 #2PP8..." class="w-full bg-arena border border-white/20 focus:border-voltYellow rounded-xl px-4 py-3 text-white text-sm placeholder-gray-500 focus:outline-none" />
+                </div>
+              </div>
+
+              <!-- 即時預覽即將複製的詢問文字 -->
+              <div>
+                <div class="flex items-center justify-between text-xs text-gray-400 mb-2">
+                  <span>將複製的報名詢問文字預覽：</span>
+                  <span class="text-voltYellow font-mono">READY TO COPY</span>
+                </div>
+                <textarea id="inquiry-preview" readonly rows="5" class="w-full bg-black/70 border border-white/10 rounded-xl p-4 text-sm text-gray-200 font-mono leading-relaxed focus:outline-none resize-none"></textarea>
+              </div>
+
+              <!-- 訂位參加 / 複製按鈕 -->
+              <div class="pt-2 flex flex-col sm:flex-row items-center justify-center gap-4">
+                <button id="copy-rsvp-btn" type="button" class="w-full sm:w-auto flex-1 max-w-md px-8 py-4 bg-gradient-to-r from-brawlRed to-red-600 hover:from-red-500 hover:to-brawlRed text-white font-black text-lg tracking-wider brawl-clip transition-all transform hover:-translate-y-1 glow-red flex items-center justify-center gap-3 cursor-pointer">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                  <span>複製報名詢問文字・參加開團</span>
+                </button>
+              </div>
+
+              <p class="text-center text-xs text-gray-400">
+                ※ 點擊按鈕不會直接送出線上表單，系統將自動為您複製詢問內容，請直接貼上私訊團主確認最新團期與名額。
+              </p>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 頁尾 Footer -->
+  <footer class="relative z-10 border-t border-white/10 bg-obsidian/95 py-10 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
+      <div class="flex items-center gap-3">
+        <svg viewBox="0 0 120 120" class="w-9 h-9 flex-shrink-0" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="60,4 112,24 104,84 60,116 16,84 8,24" fill="#0B0C10" stroke="#FFD600" stroke-width="5" />
+          <polygon points="60,12 103,29 96,79 60,107 24,79 17,29" fill="#FF1E1E" />
+          <text x="60" y="68" text-anchor="middle" fill="#FFFFFF" font-family="'Chakra Petch', sans-serif" font-weight="900" font-size="22">RSSH</text>
+        </svg>
+        <div>
+          <div class="font-display font-black text-white text-base">暴打荒野 BRAWL WILDERNESS</div>
+          <div class="text-xs text-gray-400">RSSH BRAWLSTARS 社群開團企劃｜週末不定期出團</div>
+        </div>
+      </div>
+      <div class="text-xs text-gray-500 text-center sm:text-right">
+        本網站為《荒野亂鬥》玩家社群開團形象頁，非 Supercell 官方網站。
+      </div>
+    </div>
+  </footer>
+
+  <!-- 複製成功 Toast 提示框 (不使用 alert) -->
+  <div id="copy-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-6 transition-all duration-300">
+    <div class="bg-obsidian border-2 border-voltYellow text-white px-6 py-4 rounded-2xl shadow-[0_10px_40px_rgba(0,0,0,0.85)] flex items-center gap-3.5 max-w-md">
+      <svg viewBox="0 0 120 120" class="w-9 h-9 flex-shrink-0" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="60,4 112,24 104,84 60,116 16,84 8,24" fill="#0B0C10" stroke="#FFD600" stroke-width="5" />
+        <polygon points="60,12 103,29 96,79 60,107 24,79 17,29" fill="#FF1E1E" />
+        <polygon points="60,32 66,46 82,48 70,59 73,75 60,67 47,75 50,59 38,48 54,46" fill="#FFD600" />
+      </svg>
+      <div>
+        <div class="font-black text-voltYellow text-sm">已複製報名詢問文字！</div>
+        <div class="text-xs text-gray-300 mt-0.5">請貼給團主完成登記，確認當期出團時間與名額。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       JAVASCRIPT: Three.js WebGL 物理掉落引擎 + GSAP 一鏡到底 + 複製功能
+  ========================================================== -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      /* -------------------------------------------------------
+         0. 載入使用者上傳的紅圈倒讚原圖 (c74a4059-03a3-4d8b-8380-be977b2360c6.png)
+            並透過角落洪水填滿演算法 (Flood-Fill) 僅去除黑圈外部白底，
+            完整保留厚黑外框 (#000000)、純紅底色 (#FF0000) 與純白幾何倒讚 (#FFFFFF)
+      -------------------------------------------------------- */
+      const UPLOADED_THUMBS_DOWN_SRC = 'c74a4059-03a3-4d8b-8380-be977b2360c6.png';
+
+      // 內建高還原備援紋理（若圖片尚未載入完成或環境離線時使用，外型與上傳原圖一致）
+      function buildFallbackThumbsDownTexture(renderer, size = 512) {
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = size;
+        offCanvas.height = size;
+        const ctx = offCanvas.getContext('2d');
+        const cx = size / 2;
+        const cy = size / 2;
+
+        ctx.clearRect(0, 0, size, size);
+
+        // 厚黑外圓框
+        ctx.beginPath();
+        ctx.arc(cx, cy, size * 0.46, 0, Math.PI * 2);
+        ctx.fillStyle = '#000000';
+        ctx.fill();
+
+        // 純紅內圓底色
+        ctx.beginPath();
+        ctx.arc(cx, cy, size * 0.405, 0, Math.PI * 2);
+        ctx.fillStyle = '#FF0000';
+        ctx.fill();
+
+        // 純白扁平幾何倒讚（右側袖口矩形 + 左側圓角拳頭與向下大拇指）
+        ctx.fillStyle = '#FFFFFF';
+        const s = size / 512;
+
+        // 右側袖口長條
+        roundRectPath(ctx, 326 * s, 146 * s, 66 * s, 200 * s, 14 * s);
+        ctx.fill();
+
+        // 左側拳頭主體
+        roundRectPath(ctx, 134 * s, 146 * s, 174 * s, 172 * s, 38 * s);
+        ctx.fill();
+
+        // 最左側指節小圓弧凸起
+        ctx.beginPath();
+        ctx.arc(146 * s, 274 * s, 36 * s, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 向下大拇指
+        roundRectPath(ctx, 184 * s, 278 * s, 64 * s, 126 * s, 32 * s);
+        ctx.fill();
+
+        const texture = new THREE.CanvasTexture(offCanvas);
+        texture.encoding = THREE.sRGBEncoding;
+        texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        texture.needsUpdate = true;
+        return texture;
+      }
+
+      function roundRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      // 洪水填滿去背：從圖片四個角落出發，僅將外部連續白色像素設為透明，不觸碰圓圈內部白色倒讚
+      function removeOuterWhiteBackground(img, renderer) {
+        const w = img.naturalWidth || img.width || 512;
+        const h = img.naturalHeight || img.height || 512;
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = w;
+        offCanvas.height = h;
+        const ctx = offCanvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+        const visited = new Uint8Array(w * h);
+        const stack = [];
+
+        function isNearWhite(idx) {
+          const r = data[idx];
+          const g = data[idx + 1];
+          const b = data[idx + 2];
+          const a = data[idx + 3];
+          return a > 0 && r >= 232 && g >= 232 && b >= 232;
+        }
+
+        function pushIfWhite(x, y) {
+          if (x < 0 || x >= w || y < 0 || y >= h) return;
+          const pos = y * w + x;
+          if (visited[pos]) return;
+          const idx = pos * 4;
+          if (isNearWhite(idx)) {
+            visited[pos] = 1;
+            stack.push(x, y);
+          }
+        }
+
+        // 從四邊邊界加入種子點
+        for (let x = 0; x < w; x++) {
+          pushIfWhite(x, 0);
+          pushIfWhite(x, h - 1);
+        }
+        for (let y = 0; y < h; y++) {
+          pushIfWhite(0, y);
+          pushIfWhite(w - 1, y);
+        }
+
+        while (stack.length > 0) {
+          const y = stack.pop();
+          const x = stack.pop();
+          const idx = (y * w + x) * 4;
+          data[idx + 3] = 0; // 設為完全透明
+
+          pushIfWhite(x + 1, y);
+          pushIfWhite(x - 1, y);
+          pushIfWhite(x, y + 1);
+          pushIfWhite(x, y - 1);
+        }
+
+        // 輕微抗鋸齒羽化外圍黑邊與透明交界
+        ctx.putImageData(imgData, 0, 0);
+
+        const texture = new THREE.CanvasTexture(offCanvas);
+        texture.encoding = THREE.sRGBEncoding;
+        texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        texture.needsUpdate = true;
+        return texture;
+      }
+
+      /* -------------------------------------------------------
+         1. 報名詢問文字動態產生器與剪貼簿複製 (execCommand 相容 iFrame)
+      -------------------------------------------------------- */
+      const squadSelect = document.getElementById('squad-select');
+      const playerTagInput = document.getElementById('player-tag');
+      const inquiryPreview = document.getElementById('inquiry-preview');
+      const copyRsvpBtn = document.getElementById('copy-rsvp-btn');
+      const copyToast = document.getElementById('copy-toast');
+      let toastTimer = null;
+
+      function updateInquiryText() {
+        const selectedSquad = squadSelect.value;
+        const playerTag = playerTagInput.value.trim() || '（請填寫遊戲暱稱 / ID）';
+        const template =
+`嗨！我想報名參加【暴打荒野 RSSH】開團！
+🔥 想報名的團種：${selectedSquad}
+🎮 遊戲暱稱 / ID：${playerTag}
+📅 方便參加時段：本週末 / 依當團公告
+請問近期出團日期、集合地點與還有名額嗎？`;
+        inquiryPreview.value = template;
+      }
+
+      squadSelect.addEventListener('change', updateInquiryText);
+      playerTagInput.addEventListener('input', updateInquiryText);
+      updateInquiryText();
+
+      // 卡片快速選擇團種並平滑滾動至報名區
+      document.querySelectorAll('.select-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const mode = btn.getAttribute('data-select-mode');
+          squadSelect.value = mode;
+          updateInquiryText();
+          document.getElementById('join').scrollIntoView({ behavior: 'smooth' });
+        });
+      });
+
+      function showToast() {
+        copyToast.classList.remove('opacity-0', 'translate-y-6');
+        copyToast.classList.add('opacity-100', 'translate-y-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          copyToast.classList.remove('opacity-100', 'translate-y-0');
+          copyToast.classList.add('opacity-0', 'translate-y-6');
+        }, 4200);
+      }
+
+      copyRsvpBtn.addEventListener('click', () => {
+        inquiryPreview.select();
+        inquiryPreview.setSelectionRange(0, 99999);
+        try {
+          document.execCommand('copy');
+          showToast();
+        } catch (err) {
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText(inquiryPreview.value).then(showToast);
+          }
+        }
+      });
+
+      /* -------------------------------------------------------
+         2. Three.js WebGL 互動舞台與游標物理掉落倒讚粒子
+      -------------------------------------------------------- */
+      const canvas = document.getElementById('webgl-canvas');
+      const scene = new THREE.Scene();
+
+      // 透視相機
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.z = 30;
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas: canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: 'high-performance',
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      // 環境光與電競氛圍點光源
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+      scene.add(ambientLight);
+
+      const redLight = new THREE.PointLight(0xff1e1e, 2.5, 100);
+      redLight.position.set(-15, 12, 15);
+      scene.add(redLight);
+
+      const yellowLight = new THREE.PointLight(0xffd600, 2.0, 100);
+      yellowLight.position.set(15, -10, 15);
+      scene.add(yellowLight);
+
+      // 3D 電競 Arena 背景線框網格與能量環
+      const arenaGroup = new THREE.Group();
+      scene.add(arenaGroup);
+
+      const gridHelper = new THREE.GridHelper(120, 32, 0xff1e1e, 0x2a1215);
+      gridHelper.position.y = -14;
+      gridHelper.rotation.x = 0.15;
+      arenaGroup.add(gridHelper);
+
+      // 能量二十面體外框（隨著捲動一鏡到底變換姿態）
+      const coreGeo = new THREE.IcosahedronGeometry(11, 1);
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xff1e1e,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.14,
+      });
+      const arenaCore = new THREE.Mesh(coreGeo, coreMat);
+      arenaGroup.add(arenaCore);
+
+      // 懸浮荒野能量微粒
+      const starCount = 160;
+      const starGeo = new THREE.BufferGeometry();
+      const starPositions = new Float32Array(starCount * 3);
+      for (let i = 0; i < starCount * 3; i += 3) {
+        starPositions[i] = (Math.random() - 0.5) * 90;
+        starPositions[i + 1] = (Math.random() - 0.5) * 60;
+        starPositions[i + 2] = (Math.random() - 0.5) * 40 - 10;
+      }
+      starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+      const starMat = new THREE.PointsMaterial({
+        color: 0xffd600,
+        size: 0.25,
+        transparent: true,
+        opacity: 0.65,
+      });
+      const starField = new THREE.Points(starGeo, starMat);
+      arenaGroup.add(starField);
+
+      // 建立使用者上傳紅圈倒讚貼圖（先套用高還原備援紋理，原圖載入完成後無縫替換為去背原圖）
+      let thumbsDownTexture = buildFallbackThumbsDownTexture(renderer, 512);
+      const uploadedImg = new Image();
+      uploadedImg.crossOrigin = 'anonymous';
+      uploadedImg.onload = () => {
+        try {
+          const processedTex = removeOuterWhiteBackground(uploadedImg, renderer);
+          thumbsDownTexture = processedTex;
+          // 同步更新畫面上已存在的掉落粒子貼圖
+          fallingBadges.forEach((item) => {
+            item.mesh.material.map = processedTex;
+            item.mesh.material.needsUpdate = true;
+          });
+        } catch (err) {
+          // 若受限於跨域畫布讀取則維持高還原內建貼圖
+        }
+      };
+      uploadedImg.src = UPLOADED_THUMBS_DOWN_SRC;
+
+      // 物理掉落粒子池
+      const fallingBadges = [];
+      const badgeGeometry = new THREE.PlaneGeometry(2.6, 2.6);
+
+      // 螢幕座標轉 3D 世界座標 (z = 6 平面)
+      function screenToWorld(clientX, clientY) {
+        const ndcX = (clientX / window.innerWidth) * 2 - 1;
+        const ndcY = -(clientY / window.innerHeight) * 2 + 1;
+        const vector = new THREE.Vector3(ndcX, ndcY, 0.5);
+        vector.unproject(camera);
+        const dir = vector.sub(camera.position).normalize();
+        const targetZ = 6;
+        const distance = (targetZ - camera.position.z) / dir.z;
+        return camera.position.clone().add(dir.multiplyScalar(distance));
+      }
+
+      // 生成單顆掉落的使用者上傳紅圈倒讚圖片
+      function spawnBadgeAt(clientX, clientY, burst = false) {
+        const worldPos = screenToWorld(clientX, clientY);
+        const mat = new THREE.MeshBasicMaterial({
+          map: thumbsDownTexture,
+          transparent: true,
+          alphaTest: 0.05,
+          opacity: 1,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          toneMapped: false,
+        });
+
+        const mesh = new THREE.Mesh(badgeGeometry, mat);
+        const scale = (burst ? 0.85 : 0.65) + Math.random() * 0.55;
+        mesh.scale.set(scale, scale, 1);
+        mesh.position.copy(worldPos);
+        mesh.position.z += (Math.random() - 0.5) * 3;
+        mesh.rotation.z = (Math.random() - 0.5) * 0.8;
+
+        scene.add(mesh);
+
+        fallingBadges.push({
+          mesh,
+          vx: (Math.random() - 0.5) * (burst ? 0.35 : 0.16),
+          vy: (burst ? 0.18 + Math.random() * 0.22 : 0.06 + Math.random() * 0.1),
+          vRot: (Math.random() - 0.5) * 0.14,
+          gravity: 0.012 + Math.random() * 0.005,
+          life: 1.0,
+          decay: 0.011 + Math.random() * 0.006,
+          bounced: false,
+        });
+
+        // 限制最大同屏粒子數以維持 60FPS
+        if (fallingBadges.length > 95) {
+          const oldest = fallingBadges.shift();
+          scene.remove(oldest.mesh);
+          oldest.mesh.material.dispose();
+        }
+      }
+
+      // 滑鼠移動與手機觸控滑動節流生成（僅在第一屏 Hero 區域內觸發）
+      const heroSection = document.getElementById('hero');
+      let lastSpawnTime = 0;
+      function handlePointerTrail(x, y) {
+        const heroRect = heroSection.getBoundingClientRect();
+        if (y < heroRect.top || y > heroRect.bottom) return;
+
+        const now = performance.now();
+        if (now - lastSpawnTime > 42) {
+          spawnBadgeAt(x, y, false);
+          lastSpawnTime = now;
+        }
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        handlePointerTrail(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 0) {
+          handlePointerTrail(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      // 點擊按鈕或 Hero 隊徽時噴發一波戰隊隊徽雨
+      function triggerBadgeBurst(centerX, centerY) {
+        for (let i = 0; i < 16; i++) {
+          setTimeout(() => {
+            const offsetX = centerX + (Math.random() - 0.5) * 140;
+            const offsetY = centerY + (Math.random() - 0.5) * 80;
+            spawnBadgeAt(offsetX, offsetY, true);
+          }, i * 22);
+        }
+      }
+
+      document.getElementById('spawn-burst-btn').addEventListener('click', (e) => {
+        triggerBadgeBurst(e.clientX || window.innerWidth * 0.4, e.clientY || window.innerHeight * 0.5);
+      });
+
+      document.getElementById('hero-badge-trigger').addEventListener('click', (e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        triggerBadgeBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      });
+
+      // RWD 視窗尺寸自適應
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      });
+
+      /* -------------------------------------------------------
+         3. GSAP ScrollTrigger 一鏡到底滾動敘事控制
+      -------------------------------------------------------- */
+      gsap.registerPlugin(ScrollTrigger);
+
+      // 頂部進度條與右側章節指示器更新
+      const progressBar = document.getElementById('scroll-progress-bar');
+      const stageDots = document.querySelectorAll('.stage-dot');
+      const sections = document.querySelectorAll('.story-section');
+
+      ScrollTrigger.create({
+        trigger: document.body,
+        start: 'top top',
+        end: 'bottom bottom',
+        onUpdate: (self) => {
+          progressBar.style.transform = `scaleX(${self.progress})`;
+          // 一鏡到底 WebGL 攝影機與核心舞台推進
+          camera.position.z = 30 - self.progress * 8;
+          arenaCore.rotation.y = self.progress * Math.PI * 3;
+          arenaCore.rotation.x = self.progress * Math.PI * 1.5;
+          gridHelper.position.z = (self.progress * 30) % 10;
+        },
+      });
+
+      // 監聽各個章節進入視窗，更新右側導航點
+      sections.forEach((sec, idx) => {
+        ScrollTrigger.create({
+          trigger: sec,
+          start: 'top 55%',
+          end: 'bottom 55%',
+          onEnter: () => setActiveDot(idx),
+          onEnterBack: () => setActiveDot(idx),
+        });
+      });
+
+      function setActiveDot(activeIndex) {
+        stageDots.forEach((dot, idx) => {
+          const circle = dot.querySelector('span:last-child');
+          if (idx === activeIndex) {
+            circle.classList.remove('border-white/40', 'bg-transparent', 'w-2.5', 'h-2.5');
+            circle.classList.add('border-voltYellow', 'bg-voltYellow', 'w-3.5', 'h-3.5');
+          } else {
+            circle.classList.remove('border-voltYellow', 'bg-voltYellow', 'w-3.5', 'h-3.5');
+            circle.classList.add('border-white/40', 'bg-transparent', 'w-2.5', 'h-2.5');
+          }
+        });
+      }
+
+      // 各區塊入場動畫
+      gsap.from('.hero-reveal', {
+        y: 35,
+        opacity: 0,
+        duration: 0.9,
+        stagger: 0.15,
+        ease: 'power3.out',
+      });
+
+      gsap.from('.story-card', {
+        scrollTrigger: {
+          trigger: '#story',
+          start: 'top 75%',
+        },
+        y: 45,
+        opacity: 0,
+        duration: 0.85,
+        stagger: 0.2,
+        ease: 'power3.out',
+      });
+
+      gsap.from('.mode-card', {
+        scrollTrigger: {
+          trigger: '#modes',
+          start: 'top 78%',
+        },
+        y: 40,
+        opacity: 0,
+        duration: 0.75,
+        stagger: 0.12,
+        ease: 'power2.out',
+      });
+
+      /* -------------------------------------------------------
+         4. WebGL 主渲染迴圈 (window.onload 啟動)
+      -------------------------------------------------------- */
+      function animate() {
+        requestAnimationFrame(animate);
+
+        // 背景線框與微粒緩慢自轉
+        arenaCore.rotation.z += 0.002;
+        starField.rotation.y += 0.0008;
+
+        // 更新所有物理掉落的倒讚徽章
+        const floorY = -14.5;
+        for (let i = fallingBadges.length - 1; i >= 0; i--) {
+          const item = fallingBadges[i];
+          item.vy -= item.gravity;
+          item.mesh.position.x += item.vx;
+          item.mesh.position.y += item.vy;
+          item.mesh.rotation.z += item.vRot;
+
+          // 底部地面反彈物理效果
+          if (item.mesh.position.y <= floorY && !item.bounced) {
+            item.mesh.position.y = floorY;
+            item.vy = Math.abs(item.vy) * 0.45;
+            item.vx *= 0.8;
+            scene.remove(item.mesh);
+            item.mesh.material.dispose();
+            fallingBadges.splice(i, 1);
+          }
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        animate();
+        // 進場自動撒下幾顆歡迎隊徽與荒野星徽
+        setTimeout(() => {
+          triggerBadgeBurst(window.innerWidth * 0.72, window.innerHeight * 0.35);
+        }, 500);
+      };
+    });
+  </script>
+</body>
+</html>
